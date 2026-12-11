@@ -52,8 +52,11 @@ public class CacheConfig {
         );
         
         // Define specific cache names with custom configurations
+        // Search results (each a list of member rows), keyed by query+type.
+        // A few hundred distinct recent searches is plenty for 3-4 users;
+        // 10k full result lists could take a large share of a small heap.
         cacheManager.registerCustomCache("members", Caffeine.newBuilder()
-            .maximumSize(10000)
+            .maximumSize(500)
             .expireAfterWrite(1, TimeUnit.HOURS)
             .recordStats()
             .build());

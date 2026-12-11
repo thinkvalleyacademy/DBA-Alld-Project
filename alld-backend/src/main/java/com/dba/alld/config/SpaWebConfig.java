@@ -3,11 +3,13 @@ package com.dba.alld.config;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Serves the React build from classpath:/static/ and falls back to
@@ -27,6 +29,16 @@ public class SpaWebConfig implements WebMvcConfigurer {
         if (!new ClassPathResource("/static/index.html").exists()) {
             return;
         }
+
+        // CRA build output under /static/ has content-hashed filenames
+        // (main.<hash>.js), so it can be cached forever by browsers and
+        // Cloudflare -- otherwise every page load re-downloads ~400 KB of JS
+        // from this small origin. index.html (below) stays uncached so new
+        // deploys are picked up immediately. Spring Security only adds its
+        // no-cache headers when the response hasn't set Cache-Control itself.
+        registry.addResourceHandler("/static/**")
+                .addResourceLocations("classpath:/static/static/")
+                .setCacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable());
 
         registry.addResourceHandler("/**")
                 .addResourceLocations("classpath:/static/")
