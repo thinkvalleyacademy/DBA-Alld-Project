@@ -15,7 +15,7 @@ import com.dba.alld.request.SubscriptionRequest;
 import com.dba.alld.request.UpdateMemberContactRequest;
 import com.dba.alld.request.WelfareMemberRequest;
 import com.dba.alld.service.MemberService;
-import com.dba.alld.service.S3Service;
+import com.dba.alld.service.FileStorageService;
 import com.dba.alld.util.ExcelGenerator;
 import com.dba.alld.utility.Utility;
 import lombok.extern.log4j.Log4j2;
@@ -71,7 +71,7 @@ public class MemberServiceImpl implements MemberService {
     Utility utility;
 
     @Autowired
-    S3Service s3Service;
+    FileStorageService fileStorageService;
 
     @Autowired
     ExcelGenerator excelGenerator;
@@ -208,14 +208,14 @@ public class MemberServiceImpl implements MemberService {
             // ===============================
             if (photo != null && !photo.isEmpty()) {
                 entity.setPhoto(
-                        s3Service.uploadMemberImage(photo, "photos", entity.getMemberId(), entity.getPhoto())
+                        fileStorageService.uploadMemberImage(photo, "photos", entity.getMemberId(), entity.getPhoto())
                 );
             }
 
             // ✅ Only upload BC document if NOT skipped and file is provided
             if (!Boolean.TRUE.equals(skipDocUpload) && bcOfUpPhoto != null && !bcOfUpPhoto.isEmpty()) {
                 entity.setBcOfUpPhoto(
-                        s3Service.uploadMemberImage(
+                        fileStorageService.uploadMemberImage(
                                 bcOfUpPhoto,
                                 "bc_of_up_photo",
                                 entity.getMemberId(),
@@ -229,7 +229,7 @@ public class MemberServiceImpl implements MemberService {
             // ✅ Only upload affidavit if NOT skipped and file is provided
             if (!Boolean.TRUE.equals(skipAffidavit) && affidavite != null && !affidavite.isEmpty()) {
                 entity.setAffidavite(
-                        s3Service.uploadMemberImage(
+                        fileStorageService.uploadMemberImage(
                                 affidavite,
                                 "affidavit",
                                 entity.getMemberId(),
@@ -242,7 +242,7 @@ public class MemberServiceImpl implements MemberService {
 
             if (qrcode != null && !qrcode.isEmpty()) {
                 entity.setQrcode(
-                        s3Service.uploadMemberImage(
+                        fileStorageService.uploadMemberImage(
                                 qrcode,
                                 "qrcode",
                                 entity.getMemberId(),
@@ -568,7 +568,7 @@ public class MemberServiceImpl implements MemberService {
 
             if (bcOfUpPhoto != null && !bcOfUpPhoto.isEmpty()) {
                 member.setBcOfUpPhoto(
-                        s3Service.uploadMemberImage(
+                        fileStorageService.uploadMemberImage(
                                 bcOfUpPhoto,
                                 "bc_of_up_photo",
                                 member.getMemberId(),
@@ -579,7 +579,7 @@ public class MemberServiceImpl implements MemberService {
 
             if (affidavite != null && !affidavite.isEmpty()) {
                 member.setAffidavite(
-                        s3Service.uploadMemberImage(
+                        fileStorageService.uploadMemberImage(
                                 affidavite,
                                 "affidavit",
                                 member.getMemberId(),
@@ -590,7 +590,7 @@ public class MemberServiceImpl implements MemberService {
 
             if (photo != null && !photo.isEmpty()) {
                 member.setPhoto(
-                        s3Service.uploadMemberImage(
+                        fileStorageService.uploadMemberImage(
                                 photo,
                                 "photos",
                                 member.getMemberId(),

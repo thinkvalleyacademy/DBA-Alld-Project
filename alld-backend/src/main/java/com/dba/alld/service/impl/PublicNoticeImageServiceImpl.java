@@ -4,7 +4,7 @@ import com.dba.alld.dto.PublicNoticeImageResponse;
 import com.dba.alld.entities.PublicNoticeImage;
 import com.dba.alld.repository.PublicNoticeImageRepository;
 import com.dba.alld.service.PublicNoticeImageService;
-import com.dba.alld.service.S3Service;
+import com.dba.alld.service.FileStorageService;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,7 +30,7 @@ public class PublicNoticeImageServiceImpl implements PublicNoticeImageService {
     private PublicNoticeImageRepository publicNoticeImageRepository;
 
     @Autowired
-    private S3Service s3Service;
+    private FileStorageService fileStorageService;
 
     @Value("${server.servlet.context-path:}")
     private String contextPath;
@@ -45,7 +45,7 @@ public class PublicNoticeImageServiceImpl implements PublicNoticeImageService {
             throw new IllegalArgumentException("Image file is required");
         }
 
-        String imagePath = s3Service.uploadImage(imageFile, NOTICE_FOLDER);
+        String imagePath = fileStorageService.uploadImage(imageFile, NOTICE_FOLDER);
 
         PublicNoticeImage entity = new PublicNoticeImage();
         entity.setName(name.trim());
@@ -91,7 +91,7 @@ public class PublicNoticeImageServiceImpl implements PublicNoticeImageService {
         entity.setUpdatedDate(LocalDateTime.now());
         publicNoticeImageRepository.save(entity);
 
-        s3Service.deleteByDbPath(entity.getImagePath());
+        fileStorageService.deleteByDbPath(entity.getImagePath());
 
         log.info("Public notice image deleted | id={} | deletedBy={}", id, deletedBy);
     }

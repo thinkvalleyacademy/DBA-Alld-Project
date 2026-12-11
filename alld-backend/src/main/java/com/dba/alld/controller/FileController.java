@@ -8,10 +8,8 @@
 
 package com.dba.alld.controller;
 
-import com.dba.alld.service.S3Service;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
@@ -19,18 +17,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-import software.amazon.awssdk.core.ResponseInputStream;
-import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 
 import java.io.FileInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.concurrent.TimeUnit;
-import java.util.List;
 
 @RestController
 @RequestMapping("/files")
@@ -39,9 +32,6 @@ public class FileController {
 
     @Value("${app.upload.base-path}")
     private String basePath;
-
-    @Autowired
-    S3Service s3Service;
 
     @GetMapping("/**")
     public ResponseEntity<InputStreamResource> serveFile(HttpServletRequest request) {
@@ -63,14 +53,15 @@ public class FileController {
 
             log.info("Resolved folderName='{}', fileName='{}'", folderName, fileName);
 
-            // 1. Try Local Storage first
-            Path localPath = Paths.get(basePath)
-                    .resolve("upload")
-                    .resolve(dynamicPath)
-                    .toAbsolutePath()
-                    .normalize();
+            // Files live on local disk only (the bucket is an off-box backup
+            // copy made by a nightly job, never read by the app).
+            Path uploadRoot = Paths.get(basePath).resolve("upload").toAbsolutePath().normalize();
+            Path localPath = uploadRoot.resolve(dynamicPath).normalize();
+            if (!localPath.startsWith(uploadRoot)) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            }
 
-            if (Files.exists(localPath)) {
+            if (Files.isRegularFile(localPath)) {
                 log.info("Serving file from LOCAL path={}", localPath);
                 InputStream inputStream = new FileInputStream(localPath.toFile());
                 String contentType = Files.probeContentType(localPath);
@@ -86,32 +77,12 @@ public class FileController {
                         .body(new InputStreamResource(inputStream));
             }
 
-            // 2. Try S3 if Local fails
-            log.info("Local file not found, trying S3 for key={}", dynamicPath);
-            ResponseInputStream<GetObjectResponse> s3Object = s3Service.getImage(folderName, fileName);
-
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(s3Object.response().contentType()))
-                    .contentLength(s3Object.response().contentLength())
-                    .header("Content-Disposition", "inline; filename=\"" + fileName + "\"")
-                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=" + TimeUnit.DAYS.toSeconds(30) + ", immutable")
-                    .body(new InputStreamResource(s3Object));
+            log.warn("File not found | path={}", localPath);
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 
         } catch (Exception e) {
             log.error("File fetch failed for URI={} | reason={}", request.getRequestURI(), e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-    }
-
-
-    @PostMapping("/bulk-upload")
-    public ResponseEntity<?> uploadBulk(
-            @RequestParam("files") List<MultipartFile> files,
-            @RequestParam("folder") String folder
-    ) throws IOException {
-
-        List<String> uploadedKeys = s3Service.uploadBulkFiles(files, folder);
-
-        return ResponseEntity.ok(uploadedKeys);
     }
 }

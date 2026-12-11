@@ -9,7 +9,7 @@ import com.dba.alld.repository.MembersRepository;
 import com.dba.alld.repository.ReceiptRepository;
 import com.dba.alld.request.RegistrationFeeRequest;
 import com.dba.alld.request.SubscriptionRequest;
-import com.dba.alld.service.S3Service;
+import com.dba.alld.service.FileStorageService;
 import com.dba.alld.utility.Utility;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +45,7 @@ class MemberServiceImplTest {
     private Utility utility;
 
     @Mock
-    private S3Service s3Service;
+    private FileStorageService fileStorageService;
 
     @InjectMocks
     private MemberServiceImpl memberService;
