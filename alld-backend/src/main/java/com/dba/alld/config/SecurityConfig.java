@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -63,7 +64,6 @@ public class SecurityConfig {
             "/actuator/health",
             "/actuator/health/**",
             "/actuator/info",
-            "/actuator/prometheus",
             "/error",
             "/files/**"
     };
@@ -79,6 +79,14 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .authorizeHttpRequests(authz -> authz
+                        // Metrics only for connections made to the loopback
+                        // interface (on-box curl / SSH tunnel). Uses the
+                        // socket's local address, which ForwardedHeaderFilter
+                        // does not rewrite -- unlike getRemoteAddr(), which a
+                        // spoofed X-Forwarded-For header can change.
+                        .requestMatchers("/actuator/metrics", "/actuator/metrics/**", "/actuator/prometheus")
+                        .access((authentication, context) -> new AuthorizationDecision(
+                                isLoopback(context.getRequest().getLocalAddr())))
                         .requestMatchers(WHITE_LIST_URLS).permitAll()
                         .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().permitAll()
@@ -93,6 +101,12 @@ public class SecurityConfig {
         }
 
         return http.build();
+    }
+
+    private static boolean isLoopback(String localAddr) {
+        return "127.0.0.1".equals(localAddr)
+                || "0:0:0:0:0:0:0:1".equals(localAddr)
+                || "::1".equals(localAddr);
     }
 
     @Bean
